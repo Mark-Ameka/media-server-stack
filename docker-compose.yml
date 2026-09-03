@@ -4,11 +4,12 @@ services:
     container_name: jellyfin
     ports:
       - "${JELLYFIN_HTTP_PORT}:8096"
-      - "${JELLYFIN_HTTPS_PORT}:8920" # optional https
+      - "${JELLYFIN_HTTPS_PORT}:8920"
     volumes:
       - ./volumes/jellyfin/config:/config
       - ./volumes/jellyfin/cache:/cache
-      - ./volumes/jellyfin/media:/media
+      # Map the whole media folder so Jellyfin sees everything
+      - ./volumes/data/media:/media
     restart: unless-stopped
 
   jellyseerr:
@@ -33,10 +34,43 @@ services:
       - TZ=${TZ}
     volumes:
       - ./volumes/radarr/config:/config
-      - ./volumes/jellyfin/media/movies:/movies
-      - ./volumes/downloads:/downloads
+      # Single data root allows instant hardlinks!
+      - ./volumes/data:/data
     ports:
       - "${RADARR_PORT}:7878"
+    restart: unless-stopped
+
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    environment:
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - TZ=${TZ}
+    volumes:
+      - ./volumes/sonarr/config:/config
+      # Single data root
+      - ./volumes/data:/data
+    ports:
+      - "${SONARR_PORT}:8989"
+    restart: unless-stopped
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    environment:
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - TZ=${TZ}
+      - WEBUI_PORT=${QBT_WEBUI_PORT}
+    volumes:
+      - ./volumes/qbittorrent/config:/config
+      # Downloads go inside the shared data folder
+      - ./volumes/data/downloads:/data/downloads
+    ports:
+      - "${QBT_WEBUI_PORT}:8080"
+      - 6881:6881
+      - 6881:6881/udp
     restart: unless-stopped
 
   prowlarr:
@@ -62,53 +96,4 @@ services:
       - TZ=${TZ}
     ports:
       - "${FLARESOLVERR_PORT}:8191"
-    restart: unless-stopped
-
-  lidarr:
-    image: lscr.io/linuxserver/lidarr:latest
-    container_name: lidarr
-    environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - TZ=${TZ}
-    volumes:
-      - ./volumes/lidarr/config:/config
-      - ./volumes/jellyfin/media/music:/music
-      - ./volumes/downloads:/downloads
-    ports:
-      - "${LIDARR_PORT}:8686"
-    restart: unless-stopped
-
-  sonarr:
-    image: lscr.io/linuxserver/sonarr:latest
-    container_name: sonarr
-    environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - TZ=${TZ}
-    volumes:
-      - ./volumes/sonarr/config:/config
-      - ./volumes/jellyfin/media/tv:/tv
-      - ./volumes/downloads:/downloads
-    ports:
-      - "${SONARR_PORT}:8989"
-    restart: unless-stopped
-
-  qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:latest
-    container_name: qbittorrent
-    environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - TZ=${TZ}
-      - WEBUI_PORT=${QBT_WEBUI_PORT}
-      - QBT_WEBUI_USER=${QBT_WEBUI_USER}
-      - QBT_WEBUI_PASSWORD=${QBT_WEBUI_PASSWORD}
-    volumes:
-      - ./volumes/qbittorrent/config:/config
-      - ./volumes/downloads:/downloads
-    ports:
-      - "${QBT_WEBUI_PORT}:8080" # qBittorrent web UI
-      - 6881:6881
-      - 6881:6881/udp
     restart: unless-stopped
